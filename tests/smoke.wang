@@ -1,15 +1,15 @@
-import "../src/lib.wang" as deflate;
-import "../src/Resources.wang" as res;
+import "../src/Deflate.wang" as Deflate;
+import "../src/Resources.wang" as Resources;
 
 fn main() {
-    Assert(res.ValidateManifest(res.ManifestJson()).Ok);
+    Assert(Resources.ValidateManifest(Resources.ManifestJson()).Ok);
     const source = "ff00112233445566778899aabbccddeeff";
-    const packed = deflate.PackGzip(source);
+    const packed = Deflate.PackGzip(source);
     Assert(packed.Ok);
-    const decoded = deflate.InflateGzip(packed.Hex);
+    const decoded = Deflate.InflateGzip(packed.Hex);
     Assert(decoded.Ok);
     AssertEq(decoded.Hex, source);
-    AssertEq(deflate.InflateRaw("010100feff", 1).Error, "unexpected_eof");
+    AssertEq(Deflate.InflateRaw("010100feff", 1).Error, "unexpected_eof");
     Io.Println(packed.Hex);
     Io.Println(decoded.Hex);
 }

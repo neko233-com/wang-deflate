@@ -1,8 +1,8 @@
-// Resource manifest and compressed-fixture validation for wang-deflate.
+// Resource manifest and compressed-fixture validation for wang-Deflate.
 
-import bytes;
-import wjson;
-import "lib.wang" as deflate;
+import ByteCodec;
+import WangJson;
+import "Deflate.wang" as Deflate;
 
 pub class Validation {
     Ok: bool;
@@ -12,18 +12,18 @@ pub class Validation {
 }
 
 pub fn ManifestJson() -> string {
-    return r#"{"name":"wang-deflate","version":"0.3.1","kind":"second-party","entry":"src/lib.wang","capabilities":["deflate","inflate","stored","fixed-huffman","dynamic-huffman-encode","dynamic-huffman-decode","length-limited-huffman","lz77","hash-chain-match","zlib","gzip","compression","crc32","adler32"]}"#;
+    return r#"{"name":"wang-deflate","version":"0.4.0","kind":"second-party","entry":"src/Deflate.wang","capabilities":["deflate","inflate","stored","fixed-huffman","dynamic-huffman-encode","dynamic-huffman-decode","length-limited-huffman","lz77","hash-chain-match","zlib","gzip","compression","crc32","adler32"]}"#;
 }
 
 pub fn ValidateManifest(text: string) -> Validation {
-    const d = wjson.Parse(text);
+    const d = WangJson.Parse(text);
     if (!d.Ok) { return new Validation { Ok: false, Error: "invalid_json", Format: "", OutputBytes: 0 }; }
-    if (wjson.KindOf(d.Root) != "object") { return new Validation { Ok: false, Error: "not_object", Format: "", OutputBytes: 0 }; }
-    if (wjson.AsString(wjson.Get(d.Root, "name")) != "wang-deflate") { return new Validation { Ok: false, Error: "name_mismatch", Format: "", OutputBytes: 0 }; }
-    if (wjson.AsString(wjson.Get(d.Root, "kind")) != "second-party") { return new Validation { Ok: false, Error: "bad_kind", Format: "", OutputBytes: 0 }; }
-    if (wjson.AsString(wjson.Get(d.Root, "entry")) != "src/lib.wang") { return new Validation { Ok: false, Error: "entry_mismatch", Format: "", OutputBytes: 0 }; }
-    if (wjson.AsString(wjson.Get(d.Root, "version")) == "") { return new Validation { Ok: false, Error: "missing_version", Format: "", OutputBytes: 0 }; }
-    if (!wjson.HasKey(d.Root, "capabilities")) { return new Validation { Ok: false, Error: "missing_capabilities", Format: "", OutputBytes: 0 }; }
+    if (WangJson.KindOf(d.Root) != "object") { return new Validation { Ok: false, Error: "not_object", Format: "", OutputBytes: 0 }; }
+    if (WangJson.AsString(WangJson.Get(d.Root, "name")) != "wang-deflate") { return new Validation { Ok: false, Error: "name_mismatch", Format: "", OutputBytes: 0 }; }
+    if (WangJson.AsString(WangJson.Get(d.Root, "kind")) != "second-party") { return new Validation { Ok: false, Error: "bad_kind", Format: "", OutputBytes: 0 }; }
+    if (WangJson.AsString(WangJson.Get(d.Root, "entry")) != "src/Deflate.wang") { return new Validation { Ok: false, Error: "entry_mismatch", Format: "", OutputBytes: 0 }; }
+    if (WangJson.AsString(WangJson.Get(d.Root, "version")) == "") { return new Validation { Ok: false, Error: "missing_version", Format: "", OutputBytes: 0 }; }
+    if (!WangJson.HasKey(d.Root, "capabilities")) { return new Validation { Ok: false, Error: "missing_capabilities", Format: "", OutputBytes: 0 }; }
     return new Validation { Ok: true, Error: "", Format: "manifest", OutputBytes: 0 };
 }
 
@@ -31,8 +31,8 @@ pub fn DetectFormat(hex: string) -> string {
     const h: string = hex.Trim().ToLower();
     if (h.Len() >= 4 && h.Substr(0, 4) == "1f8b") { return "gzip"; }
     if (h.Len() >= 4) {
-        const cmf: int64 = bytes.ByteAt(h, 0);
-        const flg: int64 = bytes.ByteAt(h, 1);
+        const cmf: int64 = ByteCodec.ByteAt(h, 0);
+        const flg: int64 = ByteCodec.ByteAt(h, 1);
         if (cmf % 16 == 8 && (cmf * 256 + flg) % 31 == 0) { return "zlib"; }
     }
     if (h != "") { return "raw-deflate-candidate"; }
@@ -44,23 +44,23 @@ pub fn ValidatePayload(hex: string) -> Validation {
     if (h == "") { return new Validation { Ok: false, Error: "empty", Format: "unknown", OutputBytes: 0 }; }
     const format: string = DetectFormat(h);
     if (format == "gzip") {
-        const r = deflate.InflateGzip(h);
+        const r = Deflate.InflateGzip(h);
         return new Validation { Ok: r.Ok, Error: r.Error, Format: format, OutputBytes: r.OutputBytes };
     }
     if (format == "zlib") {
-        const r = deflate.InflateZlib(h);
+        const r = Deflate.InflateZlib(h);
         return new Validation { Ok: r.Ok, Error: r.Error, Format: format, OutputBytes: r.OutputBytes };
     }
-    const raw = deflate.InflateRaw(h, -1);
+    const raw = Deflate.InflateRaw(h, -1);
     return new Validation { Ok: raw.Ok, Error: raw.Error, Format: "raw-deflate", OutputBytes: raw.OutputBytes };
 }
 
 pub fn ValidateGzipRoundTrip(inputHex: string) -> Validation {
     const input: string = inputHex.Trim();
     if (input == "") { return new Validation { Ok: false, Error: "empty", Format: "gzip", OutputBytes: 0 }; }
-    const packed = deflate.PackGzip(input);
+    const packed = Deflate.PackGzip(input);
     if (!packed.Ok) { return new Validation { Ok: false, Error: packed.Error, Format: "gzip", OutputBytes: 0 }; }
-    const back = deflate.InflateGzip(packed.Hex);
+    const back = Deflate.InflateGzip(packed.Hex);
     if (!back.Ok) { return new Validation { Ok: false, Error: back.Error, Format: "gzip", OutputBytes: packed.OutputBytes }; }
     if (back.Hex != input.ToLower()) { return new Validation { Ok: false, Error: "roundtrip_mismatch", Format: "gzip", OutputBytes: packed.OutputBytes }; }
     return new Validation { Ok: true, Error: "", Format: "gzip-packed", OutputBytes: packed.OutputBytes };

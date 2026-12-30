@@ -1,5 +1,5 @@
-import "../src/lib.wang" as deflate;
-import bytes;
+import "../src/Deflate.wang" as Deflate;
+import ByteCodec;
 
 @Version("1")
 
@@ -9,7 +9,7 @@ fn Fixture(name: string) -> string {
 
 @Test
 fn inflates_dynamic_raw_deflate(){
-    const r = deflate.InflateRaw(Fixture("sample.raw.hex"), -1);
+    const r = Deflate.InflateRaw(Fixture("sample.raw.hex"), -1);
     AssertEq(r.Error, "");
     AssertEq(r.Ok, true);
     AssertEq(r.Hex, Fixture("sample.expected.hex"));
@@ -17,35 +17,35 @@ fn inflates_dynamic_raw_deflate(){
 
 @Test
 fn inflates_zlib_with_adler32(){
-    const r = deflate.InflateZlib(Fixture("sample.zlib.hex"));
+    const r = Deflate.InflateZlib(Fixture("sample.zlib.hex"));
     AssertEq(r.Error, "");
     AssertEq(r.Hex, Fixture("sample.expected.hex"));
 }
 
 @Test
 fn inflates_gzip_with_crc_and_isize(){
-    const r = deflate.InflateGzip(Fixture("sample.gz.hex"));
+    const r = Deflate.InflateGzip(Fixture("sample.gz.hex"));
     AssertEq(r.Error, "");
     AssertEq(r.Hex, Fixture("sample.expected.hex"));
 }
 
 @Test
 fn inflates_fixed_huffman_block(){
-    const r = deflate.InflateRaw(Fixture("fixed.raw.hex"), -1);
+    const r = Deflate.InflateRaw(Fixture("fixed.raw.hex"), -1);
     AssertEq(r.Error, "");
     AssertEq(r.Hex, Fixture("fixed.expected.hex"));
 }
 
 @Test
 fn inflates_stored_block(){
-    const r = deflate.InflateRaw(Fixture("stored.raw.hex"), -1);
+    const r = Deflate.InflateRaw(Fixture("stored.raw.hex"), -1);
     AssertEq(r.Error, "");
     AssertEq(r.Hex, Fixture("stored.expected.hex"));
 }
 
 @Test
 fn rejects_gzip_crc_mismatch(){
-    const r = deflate.InflateGzip(Fixture("bad-crc.gz.hex"));
+    const r = Deflate.InflateGzip(Fixture("bad-Crc.gz.hex"));
     AssertEq(r.Ok, false);
     AssertEq(r.Error, "crc32_mismatch");
 }
@@ -54,22 +54,22 @@ fn rejects_gzip_crc_mismatch(){
 fn compresses_raw_zlib_and_gzip_roundtrip(){
     const input: string = Fixture("sample.expected.hex");
 
-    const rawPack = deflate.CompressRaw(input);
+    const rawPack = Deflate.CompressRaw(input);
     AssertEq(rawPack.Error, "");
     Assert(rawPack.OutputBytes < rawPack.InputBytes);
-    const rawBack = deflate.InflateRaw(rawPack.Hex, rawPack.InputBytes);
+    const rawBack = Deflate.InflateRaw(rawPack.Hex, rawPack.InputBytes);
     AssertEq(rawBack.Error, "");
     AssertEq(rawBack.Hex, input);
 
-    const zPack = deflate.PackZlib(input);
+    const zPack = Deflate.PackZlib(input);
     AssertEq(zPack.Error, "");
-    const zBack = deflate.InflateZlib(zPack.Hex);
+    const zBack = Deflate.InflateZlib(zPack.Hex);
     AssertEq(zBack.Error, "");
     AssertEq(zBack.Hex, input);
 
-    const gPack = deflate.PackGzip(input);
+    const gPack = Deflate.PackGzip(input);
     AssertEq(gPack.Error, "");
-    const gBack = deflate.InflateGzip(gPack.Hex);
+    const gBack = Deflate.InflateGzip(gPack.Hex);
     AssertEq(gBack.Error, "");
     AssertEq(gBack.Hex, input);
 }
@@ -81,66 +81,95 @@ fn dynamic_huffman_encoder_roundtrip_and_empty(){
     while (i < 80) { h += "54686520717569636b2062726f776e20666f78206a756d7073206f76657220746865206c617a7920646f67"; i += 1; }
     i = 0;
     while (i < 400) { h += "00ff1020aabbccddeeff"; i += 1; }
-    const raw = deflate.CompressRaw(h);
+    const raw = Deflate.CompressRaw(h);
     Assert(raw.Ok);
-    AssertEq(bytes.ByteAt(raw.Hex, 0) % 8, 5); // BFINAL=1 + BTYPE=10 dynamic Huffman
+    AssertEq(ByteCodec.ByteAt(raw.Hex, 0) % 8, 5); // BFINAL=1 + BTYPE=10 dynamic Huffman
     Assert(raw.OutputBytes < raw.InputBytes / 5);
-    const back = deflate.InflateRaw(raw.Hex, raw.InputBytes);
+    const back = Deflate.InflateRaw(raw.Hex, raw.InputBytes);
     Assert(back.Ok);
     AssertEq(back.Hex, h);
-    const z = deflate.PackZlib(h);
+    const z = Deflate.PackZlib(h);
     Assert(z.Ok);
-    const zback = deflate.InflateZlib(z.Hex);
+    const zback = Deflate.InflateZlib(z.Hex);
     Assert(zback.Ok);
     AssertEq(zback.Hex, h);
 
-    const empty = deflate.CompressRaw("");
+    const empty = Deflate.CompressRaw("");
     Assert(empty.Ok);
-    const eback = deflate.InflateRaw(empty.Hex, 0);
+    const eback = Deflate.InflateRaw(empty.Hex, 0);
     Assert(eback.Ok);
     AssertEq(eback.Hex, "");
-    const ezb = deflate.InflateZlib(deflate.PackZlib("").Hex);
+    const ezb = Deflate.InflateZlib(Deflate.PackZlib("").Hex);
     Assert(ezb.Ok);
     AssertEq(ezb.Hex, "");
 }
 @Test
 fn RejectsTruncatedStoredBlocks() {
-    AssertEq(deflate.InflateRaw("01", -1).Error, "unexpected_eof");
-    AssertEq(deflate.InflateRaw("010100feff", 1).Error, "unexpected_eof");
-    AssertEq(deflate.InflateRaw("010200fdffab", -1).Error, "unexpected_eof");
-    AssertEq(deflate.InflateRaw("0100000000", -1).Error, "bad_stored_nlen");
-    AssertEq(deflate.InflateRaw("010100feff00", 1).Hex, "00");
-    AssertEq(deflate.InflateRaw("010100feff00", 0).Error, "output_size_mismatch");
+    AssertEq(Deflate.InflateRaw("01", -1).Error, "unexpected_eof");
+    AssertEq(Deflate.InflateRaw("010100feff", 1).Error, "unexpected_eof");
+    AssertEq(Deflate.InflateRaw("010200fdffab", -1).Error, "unexpected_eof");
+    AssertEq(Deflate.InflateRaw("0100000000", -1).Error, "bad_stored_nlen");
+    AssertEq(Deflate.InflateRaw("010100feff00", 1).Hex, "00");
+    AssertEq(Deflate.InflateRaw("010100feff00", 0).Error, "output_size_mismatch");
 }
 
 @Test
 fn RejectsBadHexAndReservedBlocks() {
-    AssertEq(deflate.CompressRaw("a").Error, "odd_hex_length");
-    AssertEq(deflate.CompressRaw("gg").Error, "invalid_hex");
-    AssertEq(deflate.InflateRaw("030", 0).Error, "odd_hex_length");
-    AssertEq(deflate.InflateRaw("03xx", 0).Error, "invalid_hex");
-    AssertEq(deflate.InflateRaw("07", -1).Error, "reserved_block_type");
-    AssertEq(deflate.InflateRaw("", -1).Error, "unexpected_eof");
+    AssertEq(Deflate.CompressRaw("a").Error, "odd_hex_length");
+    AssertEq(Deflate.CompressRaw("gg").Error, "invalid_hex");
+    AssertEq(Deflate.InflateRaw("030", 0).Error, "odd_hex_length");
+    AssertEq(Deflate.InflateRaw("03xx", 0).Error, "invalid_hex");
+    AssertEq(Deflate.InflateRaw("07", -1).Error, "reserved_block_type");
+    AssertEq(Deflate.InflateRaw("", -1).Error, "unexpected_eof");
 }
 
 @Test
 fn RejectsInvalidWrapperHeaders() {
-    AssertEq(deflate.InflateZlib("782000000000030000000001").Error, "unsupported_zlib_dictionary");
-    AssertEq(deflate.InflateZlib("881c030000000001").Error, "invalid_zlib_window");
-    AssertEq(deflate.InflateZlib("78010300000000").Error, "unexpected_eof");
-    AssertEq(deflate.InflateZlib("7801030000000001").Error, "");
-    AssertEq(deflate.InflateGzip("1f8b082000000000000003000000000000000000").Error, "reserved_gzip_flags");
-    AssertEq(deflate.InflateGzip("1f8b0804000000000000ffff").Error, "truncated_extra");
+    AssertEq(Deflate.InflateZlib("782000000000030000000001").Error, "unsupported_zlib_dictionary");
+    AssertEq(Deflate.InflateZlib("881c030000000001").Error, "invalid_zlib_window");
+    AssertEq(Deflate.InflateZlib("78010300000000").Error, "unexpected_eof");
+    AssertEq(Deflate.InflateZlib("7801030000000001").Error, "");
+    AssertEq(Deflate.InflateGzip("1f8b082000000000000003000000000000000000").Error, "reserved_gzip_flags");
+    AssertEq(Deflate.InflateGzip("1f8b0804000000000000ffff").Error, "truncated_extra");
 }
 
 @Test
 fn PreservesBlockBoundariesAndConsumption() {
     // Two empty fixed blocks, then an unrelated byte outside the stream.
-    const fixed = deflate.InflateRaw("020c00ff", 0);
+    const fixed = Deflate.InflateRaw("020c00ff", 0);
     Assert(fixed.Ok);
     AssertEq(fixed.ConsumedBytes, 3);
-    const stored = deflate.InflateRaw("000100FEFFAB010100FEFFCD00", 2);
+    const stored = Deflate.InflateRaw("000100FEFFAB010100FEFFCD00", 2);
     Assert(stored.Ok);
     AssertEq(stored.Hex, "abcd");
     AssertEq(stored.ConsumedBytes, 12);
+}
+
+@Test
+fn CheckedMemberAndOutputLimits() {
+    AssertEq(Deflate.InflateRawLimited("010100feff00", -1, 0).Error, "output_limit");
+    AssertEq(Deflate.InflateRawLimited("010100feff00", 1, 1).Hex, "00");
+    AssertEq(Deflate.InflateRawLimited("0300", -2, 1).Error, "invalid_limit");
+    AssertEq(Deflate.InflateRawLimited("0300", 2, 1).Error, "output_limit");
+    AssertEq(Deflate.InflateZlibLimited("789ccb48cdc9c90700062c0215", 4).Error, "output_limit");
+    AssertEq(Deflate.InflateGzipLimited("1f8b0800000000000003cb48cdc9c9070086a6103605000000", 4).Error, "output_limit");
+    AssertEq(Deflate.InflateZlib("789ccb48cdc9c90700062c021500").Error, "trailing_member_data");
+    AssertEq(Deflate.InflateGzip("1f8b0800000000000003cb48cdc9c9070086a610360500000000").Error, "trailing_member_data");
+    const exact = Deflate.InflateGzip("1f8b0802000000000003a777cb48cdc9c9070086a6103605000000");
+    Assert(exact.Ok); AssertEq(exact.Hex, "68656c6c6f");
+    AssertEq(exact.ConsumedBytes, 27);
+    AssertEq(Deflate.InflateGzip("1f8b0802000000000003a677cb48cdc9c9070086a6103605000000").Error, "header_crc_mismatch");
+}
+
+@Test
+fn RejectsInvalidDynamicTreeBeforeDecoding() {
+    AssertEq(Deflate.InflateRaw("fd0000", -1).Error, "invalid_hlit");
+    AssertEq(Deflate.InflateRaw("05009204", -1).Error, "invalid_code_length_tree");
+}
+
+@Test
+fn RespectsDeclaredZlibWindow() {
+    AssertEq(Deflate.InflateZlibLimited("081d4b1c05440360580100301372d0",303).Error, "distance_window");
+    const accepted = Deflate.InflateZlibLimited("78014b1c05440360580100301372d0",303);
+    Assert(accepted.Ok); AssertEq(accepted.OutputBytes,303);
 }

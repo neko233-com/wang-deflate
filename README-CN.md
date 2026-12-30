@@ -13,7 +13,7 @@ v0.3.1 会拒绝截断的存储块、非法十六进制输入、预置 zlib 字�
 - stored、固定 Huffman、动态 Huffman DEFLATE block
 - LZ77 length/distance 复制，包括重叠回溯复制
 - zlib header 与 Adler-32 校验
-- gzip header 解析，可跳过 FEXTRA、FNAME、FCOMMENT、FHCRC 字段
+- gzip header 解析，支持 FEXTRA、FNAME、FCOMMENT 并验证 FHCRC
 - gzip CRC32 与原始长度校验
 - hash-chain LZ77 匹配（64 候选、32 KiB 窗口）与 literal/match token 化
 - 长度受限动态 Huffman 编码（15 位 literal/distance 树、7 位 code-length 树、code-length RLE）
@@ -27,19 +27,19 @@ v0.3.1 会拒绝截断的存储块、非法十六进制输入、预置 zlib 字�
 ## 用法
 
 ```wang
-import deflate;
+import Deflate;
 
-let raw = deflate.InflateRaw(compressedHex, -1);
+const raw = Deflate.InflateRaw(compressedHex, -1);
 if (!raw.Ok) {
     Panic(raw.Error);
 }
 
-let z = deflate.InflateZlib(zlibHex);
-let g = deflate.InflateGzip(gzipHex);
+const z = Deflate.InflateZlib(zlibHex);
+const g = Deflate.InflateGzip(gzipHex);
 
-let rawPacked = deflate.CompressRaw(plainHex);
-let zlibPacked = deflate.PackZlib(plainHex);
-let gzipPacked = deflate.PackGzip(plainHex);
+const rawPacked = Deflate.CompressRaw(plainHex);
+const zlibPacked = Deflate.PackZlib(plainHex);
+const gzipPacked = Deflate.PackGzip(plainHex);
 ```
 
 `InflateRaw` 的第二个参数是期望解压字节数；未知长度传 `-1`。返回的 `Hex` 是解压后的小写 hex，`ConsumedBytes` 是压缩流消耗字节数。
@@ -65,3 +65,9 @@ wang test --native tests/Resources.test.wang
 ## 许可证
 
 MIT，详见 [LICENSE](LICENSE)。
+
+## 0.4 checked bounds
+
+Canonical `Deflate` with exact reviewed locks ByteCodec e5fda831, Crc 59e6b5d3, WangJson 773cb30a. Default output cap 1MiB; use InflateRawLimited(hex, expectedSize, maxOutput), InflateZlibLimited(hex, maxOutput), InflateGzipLimited(hex, maxOutput) explicitly for 0..8MiB per stream/member. Packed input cap8MiB+64KiB, compress input cap1MiB; these are in-memory codec limits, not archive/project-size limits. ExpectedSize -1 means unknown, other negatives refuse. Fixed bounded output bytes allocated before decode; checks before stored/literal/match writes, malformed dynamic trees/header/declared zlib window refuse. Raw retains prefix consumption; wrapped zlib/gzip require exactly one member, no trailing/concatenated bytes, success ConsumedBytes includes full wrapper. FHCRC verified where present. No partial output returned on failure. Compression still uses deterministic bounded hash-chain and candidates; no streaming/production performance claim.
+
+Mac CWANG=0 exact compiler2aff45ee primary: 15 unique codec tests and 2 resource tests passed (17 unique), strict root/smoke and two tiny bidirectional zlib/Python raw/zlib/gzip vectors (48/122 bytes). Prior receipts remain historical; no new native/cross-platform claim.

@@ -173,3 +173,14 @@ fn RespectsDeclaredZlibWindow() {
     const accepted = Deflate.InflateZlibLimited("78014b1c05440360580100301372d0",303);
     Assert(accepted.Ok); AssertEq(accepted.OutputBytes,303);
 }
+
+@Test
+fn HexByteWindowChecksTailAndCase(){
+    var original="00Aa01Fe";for i in 0..10{original+=original;}
+    const pack=Deflate.CompressRaw(original);Assert(pack.Ok);
+    const decoded=Deflate.InflateRawLimited(pack.Hex,4096,4096);
+    Assert(decoded.Ok&&decoded.Hex==original.ToLower());
+    AssertEq(Deflate.CompressRaw(original+"gg").Error,"invalid_hex");
+    AssertEq(Deflate.CompressRaw(original+"éé").Error,"invalid_hex");
+    AssertEq(Deflate.InflateRaw(original+"0",-1).Error,"odd_hex_length");
+}

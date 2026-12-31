@@ -303,9 +303,11 @@ fn DecodeDynamicTables(r: BitReader) -> List<HuffTable> { return r.DecodeDynamic
 fn HexError(h: string) -> string {
     if (h.Len() % 2 != 0) { return "odd_hex_length"; }
     var i: int32 = 0;
-    while (i < h.Len()) {
-        const c = h.Substr(i, 1);
-        if (!((c >= "0" && c <= "9") || (c >= "a" && c <= "f"))) { return "invalid_hex"; }
+    // Hex digits are ASCII. Byte indexing avoids rescanning a UTF-8 prefix per digit.
+    const raw = h.AsBytes();
+    while (i < raw.Len()) {
+        const c = raw[i];
+        if (!((c >= 48 && c <= 57) || (c >= 97 && c <= 102))) { return "invalid_hex"; }
         i += 1;
     }
     return "";
